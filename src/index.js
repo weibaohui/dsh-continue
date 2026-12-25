@@ -513,14 +513,22 @@ function sendAuthError(res, status, error) {
 
 function resolvePermissionRejection(ctx, req, hasPeerArg, peer) {
   if (hasPeerArg) {
-    if (peer === null || typeof peer !== 'object') {
+    let owner = false
+    let aborted = false
+    try {
+      if (peer === null || typeof peer !== 'object') {
+        return { status: 403, error: 'forbidden: authenticated peer required' }
+      }
+      const principal = peer.principal
+      owner = principal !== null && typeof principal === 'object' && principal.kind === 'owner'
+      aborted = peer.signal !== undefined && peer.signal !== null && peer.signal.aborted === true
+    } catch {
       return { status: 403, error: 'forbidden: authenticated peer required' }
     }
-    const principal = peer.principal
-    if (principal === null || typeof principal !== 'object' || principal.kind !== 'owner') {
+    if (!owner) {
       return { status: 403, error: 'forbidden: owner access required' }
     }
-    if (peer.signal !== undefined && peer.signal !== null && peer.signal.aborted === true) {
+    if (aborted) {
       return { status: 401, error: 'unauthorized: peer is no longer active' }
     }
     return undefined

@@ -18,7 +18,8 @@ process.on('exit', () => { try { rmSync(home, { recursive: true, force: true }) 
 const require = createRequire(import.meta.url)
 const plugin = require('../src/index.js')
 
-function makeHarness({ rejection, config = {}, mode = 'legacy', peer, connection } = {}) {
+function makeHarness(options = {}) {
+  const { rejection, config = {}, mode = 'legacy', peer } = options
   const routes = []
   const disposables = []
   const authCalls = { requestRejection: 0, admit: 0 }
@@ -33,13 +34,16 @@ function makeHarness({ rejection, config = {}, mode = 'legacy', peer, connection
   const ctx = {
     logger: { info() {}, warn() {}, error() {} },
     settings: { register: (ns, schema, opts) => ({ get: () => ({ ...((opts && opts.base) || {}) }), update: async () => {}, watch: () => {} }) },
-    connection: connection !== undefined ? connection : defaultConnection,
     effect: (factory) => { const d = factory(); if (typeof d === 'function') disposables.push(d); return d },
     on: () => () => {},
     get: () => undefined,
     sessions: {},
     webServer: { register: (route) => routes.push(route) },
   }
+  // Distinguish "not provided" from explicit `connection: undefined` so the
+  // missing-connection branch is actually exercised.
+  if (Object.prototype.hasOwnProperty.call(options, 'connection')) ctx.connection = options.connection
+  else ctx.connection = defaultConnection
   plugin.apply(ctx, config)
   return { routes, ctx, authCalls }
 }
@@ -139,6 +143,19 @@ test('新宿主：connection getter 抛错也不影响 owner peer 放行', async
   const res = await callRoute(env.routes[0], { mode: 'new', peer: ownerPeer() })
   assert.equal(res.status, 200)
   assert.equal(res.payload.armed, true)
+})
+
+test('新宿主：peer 属性 getter 抛错时 fail-closed 403 JSON', async () => {
+  const env = makeHarness({ mode: 'new' })
+  const cases = [
+    { get principal() { throw new Error('principal getter exploded') } },
+    { principal: { kind: 'owner' }, get signal() { throw new Error('signal getter exploded') } },
+    { get principal() { return { get kind() { throw new Error('kind getter exploded') } } } },
+  ]
+  for (const peer of cases) {
+    const res = await callRoute(env.routes[0], { mode: 'new', peer })
+    assertJsonError(res, 403, /peer|owner/i)
+  }
 })
 
 test('旧宿主：requestRejection 状态码保留且拒绝返回非空 JSON', async () => {
