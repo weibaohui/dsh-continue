@@ -53,6 +53,7 @@ dsh plugin --profile web add @weibaohui/dsh-continue -w
 
 | 插件版本 | 适配 dsh 版本 | 备注 |
 |---------|--------------|------|
+| 0.4.0 | 0.3.0-rc.4 | 2026-12-25 修复 issue #11：适配 DSH 0.3 宿主鉴权契约——路由声明 `auth: 'required'`，新宿主校验 owner peer（无/非 owner 403、中止 401，均返回非空 JSON），旧宿主保留 `connection.requestRejection` 回退（仅 `undefined` 放行，400–599 状态码保留，非法值/null 回落 403），新宿主路径不触碰 `connection` API；已在 @deepseek-ai/dsh@0.3.0-rc.4 隔离实例真机验证 API 200/401/403 与浏览器 UI |
 | 0.3.11 | 0.1.7-rc.2 | 当前版本；通知消息补 `id` 与 `role`，修复通知写入后整个会话下次打开即拒载（#8，#9）。已用真实宿主 dsh-session 0.2.0-rc.2 端到端实测通知写入→重载 |
 | 0.3.10 | 0.1.7-rc.2 | max-tokens 输出截断纳入自动续跑（新增 `when: 'max-tokens'` 与默认规则 `r-max-tokens`，`aborted` 保持跳过），规则条件可视化编辑与中英文案同步（#6） |
 | 0.3.9 | 0.1.7-rc.2 | 冷却窗口内的失败改为推迟续跑（修复快速失败场景只续跑一次即停摆）；通知延后投递并带 surfaceOp 标记（修复止损/达限通知静默丢失）。已在隔离 web 实例端到端实测续跑循环 |
